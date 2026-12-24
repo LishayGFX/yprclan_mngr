@@ -1,0 +1,6 @@
+{
+  "category": "CLAN_CATEGORY_ID",
+  "role": "CLAN_ROLE_ID",
+  "officer": "OFFICER_ROLE_ID",
+  "elitePlayers": ["FIRST_PLAYER_ID", "SECOND_PLAYER_ID"]
+}

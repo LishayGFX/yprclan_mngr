@@ -6,5 +6,7 @@ node_modules/
 *.db*
 backups/
 *.log
+logs/
+clan.local.json
 coverage/
 .DS_Store

@@ -13,7 +13,15 @@ import {
   type ChatInputCommandInteraction,
   type ModalBuilder,
 } from "discord.js";
-import { preview, activate, commands, validate } from "./setup.ts";
+import {
+  preview,
+  activate,
+  commands,
+  validate,
+  discover,
+  provision,
+} from "./setup.ts";
+import { existsSync } from "node:fs";
 import {
   config,
   card,
@@ -130,7 +138,8 @@ test("slash commands preserve channel restrictions, attachment and manager requi
   );
   assert.equal(channels?.length, 11);
   for (const opt of channels ?? []) {
-    assert.equal(opt.required, true);
+    const preset = existsSync(new URL("../clan.local.json", import.meta.url));
+    assert.equal(opt.required, !preset);
     assert.deepEqual(opt.channel_types, [
       [
         settings.board,
@@ -145,6 +154,91 @@ test("slash commands preserve channel restrictions, attachment and manager requi
   }
 });
 
+test("category discovery respects type, room number and ambiguity", () => {
+  const cache = new Map();
+  const g = { channels: { cache } } as unknown as Guild;
+  for (const [id, parentId, type] of [
+    ["1", "other", 2],
+    ["2", "target", 0],
+    ["3", "target", 2],
+  ])
+    cache.set(id, { id, parentId, type, name: "RobRun Team #1" });
+  assert.equal(discover(g, "team1", "target"), "3");
+  assert.throws(() => discover(g, "team2", "target"), /0 matches/);
+  cache.set("4", { ...cache.get("3"), id: "4" });
+  assert.throws(() => discover(g, "team1", "target"), /2 matches/);
+  cache.set("5", {
+    id: "5",
+    type: 2,
+    parentId: "target",
+    name: "👑 | [Elite Team]",
+  });
+  assert.equal(discover(g, "elite", "target"), "5");
+});
+test(
+  "auto setup creates missing channels once and keeps officer rooms private",
+  async () => {
+    const category = "test-category";
+    const cache = new Map();
+    cache.set(category, { id: category, type: ChannelType.GuildCategory });
+    const roles = new Map([["clan", { id: "clan" }]]);
+    let roleCount = 0;
+    const g = {
+      id: "guild",
+      members: {
+        me: {
+          id: "bot",
+          permissions: new PermissionsBitField([
+            P.ManageChannels,
+            P.ManageRoles,
+          ]),
+        },
+      },
+      roles: {
+        cache: roles,
+        create: async () => {
+          roleCount++;
+          roles.set("staff", { id: "staff" });
+          return { id: "staff" };
+        },
+      },
+      channels: {
+        cache,
+        create: async (ch: { name: string; parent: string }) => {
+          const room = { ...ch, id: ch.name, parentId: ch.parent };
+          cache.set(ch.name, room);
+          return room;
+        },
+      },
+    } as unknown as Guild;
+    const c = {
+      ...settings,
+      officer: "new:officer",
+      board: "new:board",
+      ops: "new:ops",
+      logs: "new:logs",
+      elite: "new:elite",
+      teams: ["new:team1"],
+      warVC: "new:warvc",
+    };
+    await provision(g, c, category);
+    await provision(g, c, category);
+    assert.equal(roleCount, 1);
+    assert.equal(cache.size, 7);
+    assert.equal(c.proof, "proof");
+    for (const id of [c.ops, c.logs]) {
+      const perms = cache.get(id).permissionOverwrites;
+      assert.deepEqual(
+        perms.map((p: { id: string }) => p.id),
+        ["guild", "bot", "staff"],
+      );
+      assert.deepEqual(perms[0].deny, [P.ViewChannel]);
+    }
+    assert.equal(cache.get(c.elite).userLimit, 3);
+    assert.equal(cache.get(c.warVC).userLimit, 0);
+    assert.equal(discover(g, "board", category), c.board);
+  },
+);
 test("reject public boards, member-visible officers' channels, outsider overrides and missing bot permissions", () => {
   validate(guild(), settings);
   for (const id of ["board", "wars", "proof", "ops", "logs"]) {

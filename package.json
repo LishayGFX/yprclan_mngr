@@ -7,9 +7,9 @@
     "node": ">=24.14"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/index.ts",
+    "start": "node launcher.js",
     "check": "tsc --noEmit",
-    "test": "node --env-file=.env.test --test src/*.test.ts"
+    "test": "node --env-file=.env.test --test src/*.test.ts launcher.test.js"
   },
   "dependencies": {
     "discord.js": "^14.29.0",

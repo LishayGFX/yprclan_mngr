@@ -39,6 +39,24 @@ const client = new Client({
   partials: [Partials.Message],
   allowedMentions: { parse: [] },
 });
+if (process.send) {
+  let closing = false;
+  const shutdown = async () => {
+    if (closing) return;
+    closing = true;
+    await client.destroy();
+    process.exit(0);
+  };
+  process.on("message", (message) => {
+    if (message === "shutdown") void shutdown();
+  });
+  process.on("disconnect", shutdown);
+  process.on("SIGINT", shutdown);
+  setInterval(() => {
+    if (guild && client.isReady() && guild.available && process.connected)
+      process.send?.("ready", () => {});
+  }, 15000).unref();
+}
 let guild: Guild | undefined,
   running = false,
   again = false,
@@ -108,13 +126,14 @@ client.once(Events.ClientReady, async (ready) => {
     await g.members.fetch();
     await g.commands.set(commands);
     guild = g;
+    if (process.connected) process.send?.("ready", () => {});
     console.log("YPRClan ready. Run /setup in Discord.");
     schedule();
     setInterval(schedule, 30000);
   } catch (e) {
     problem(e);
-    client.destroy();
-    process.exitCode = 1;
+    await client.destroy();
+    process.exit(1);
   }
 });
 client.on(Events.Error, problem);
@@ -223,8 +242,8 @@ client.on(Events.InteractionCreate, async (i) => {
     schedule();
   }
 });
-client.login(DISCORD_TOKEN).catch((e) => {
+client.login(DISCORD_TOKEN).catch(async (e) => {
   problem(e);
-  client.destroy();
-  process.exitCode = 1;
+  await client.destroy();
+  process.exit(e.code === "TokenInvalid" ? 78 : 1);
 });

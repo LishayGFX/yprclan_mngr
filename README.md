@@ -2,6 +2,18 @@
 
 A Discord Components V2 bot for one Rob Run clan. Live voice teams, a daily deposit ledger, seven-day wipes and scheduled wars share one SQLite database. Run one process per Discord server with persistent storage.
 
+## VPS quick start
+
+Extract the ZIP to a writable, persistent folder. Install Node.js 24.14 or newer with npm. Follow steps 1–3 below to configure Discord.
+
+- **Windows** — Double-click `start.bat`. It switches to the bot directory, creates a blank `.env` if missing, installs production packages on first launch and starts `launcher.js`. If prompted, fill in `.env` and run it again. Wait for READY. Type `stop` and press Enter for a clean shutdown.
+- **Linux** — In the extracted directory run `npm ci --omit=dev`, then `npm start`. The same watchdog runs. Send SIGTERM to the launcher to stop it.
+- **Unattended Windows startup** — In Task Scheduler use an At startup trigger. Run `cmd.exe` with arguments `/d /c ""C:\YPRClan\start.bat" --unattended"` (adjust the path). Use a dedicated account with write access to the folder. Disable the task time limit. The watchdog runs only while the launcher is open.
+
+The watchdog checks Discord readiness every 15 seconds, replaces an unresponsive worker after about three minutes, and retries crashes after 2, 4, 8, 16, 32 and 60 seconds. After six failed retries inspect the logs before starting again. A normal exit stops the launcher. Only one watchdog per Discord server can run on the same Windows or Linux host.
+
+Logs use Israel time, color-coded console labels and plain UTF-8 files in `logs/`. The launcher retains up to 14 files, rotating daily or at 2 MiB. Keep logs private. Back up `.env`, SQLite data and the backups folder before upgrades. Run `npm ci --omit=dev` after changing package versions.
+
 ## First launch
 
 1. Install Node.js 24.14 or newer. Create a dedicated bot in the [Discord Developer Portal](https://discord.com/developers/applications). On the Bot page enable Server Members Intent and Message Content Intent. The latter lets the bot see screenshot attachments. For slash-command-only proof submission, leave Message Content disabled and set `MESSAGE_CONTENT=false`.
@@ -16,10 +28,14 @@ npm test
 npm start
 ```
 
-5. A server manager runs `/setup`. Select all channels, the clan and officer roles, and the two permanent Elite players. Review the roster and click **Activate** within five minutes. This app replaces its own server commands on startup. Use a dedicated application.
+5. A server manager runs `/setup`. With the full local preset below, all arguments are optional. Without a preset, select all channels, both roles and the two permanent Elite players. Review the roster and click **Activate** within five minutes. This app replaces its own server commands on startup. Use a dedicated application.
 6. In the officer channel choose **Mark wipe**, enter the actual start date and optional EU code, then confirm. Use **Set code** when the new server becomes known. No new cycle starts automatically.
 
 ## Channel checklist
+
+For automatic setup, keep your existing `clan.local.json` beside `launcher.js`. On a fresh clone copy `clan.example.json` to `clan.local.json` and replace the placeholders with quoted Discord IDs before starting. The category ID is separate from `GUILD_ID`. Both reserved players must have the clan role. The third slot rotates. Omit the officer property to let the bot create an unassigned YPR Officers role on first setup. Assign it only to trusted officers.
+
+Give the bot Manage Channels and Manage Roles for provisioning. Run `/setup` to preview which channels will be reused or created. The bot checks saved channels first, then matches names within the category ignoring punctuation and emojis. Select a channel explicitly for different names or ambiguous matches. **Activate** creates missing rooms, including private officer channels. Existing permissions stay unchanged. Restart and rerun setup after editing the preset. Keep the local file private when updating from GitHub.
 
 Prepare channels before activation. The names are suggestions. Setup stores Discord IDs, so renaming is fine. Deny @everyone access to the five text channels. Grant the indicated roles View Channel and Read Message History. Keep officer channels private. The bot rechecks access before refreshing and logs permission issues to the terminal.
 
